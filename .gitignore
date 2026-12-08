@@ -17,3 +17,6 @@ tests/coretest/*.o
 
 # Schlüsselgenerator: nur auf dem Rechner des Herausgebers, nicht ins öffentliche Repository
 tools/keygen/
+
+# Installer-Ausgaben (erzeugt von installer/make_installer.cmd)
+installer/Output/
