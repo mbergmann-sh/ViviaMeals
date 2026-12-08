@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- ERZEUGT von qmake aus config.xml.in – Änderungen bitte dort vornehmen -->
-<!-- Installationssprache Deutsch (fest, unabhängig von der Windows-Sprache) -->
+<!-- ERZEUGT von qmake aus config.xml.in - Aenderungen bitte dort vornehmen -->
+<!-- Installationssprache Deutsch (fest, unabhaengig von der Windows-Sprache) -->
 <Installer>
     <Name>ViviaMeals</Name>
-    <Version>1.1.0</Version>
-    <Title>ViviaMeals 1.1.0</Title>
+    <Version>1.1.1</Version>
+    <Title>ViviaMeals 1.1.1</Title>
     <Publisher>Michael Bergmann</Publisher>
     <ProductUrl>https://github.com/mbergmann-sh</ProductUrl>
     <StartMenuDir>ViviaMeals</StartMenuDir>
@@ -30,4 +30,3 @@
     </Translations>
     <ControlScript>controlscript.qs</ControlScript>
 </Installer>
-

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- ERZEUGT von qmake aus package.xml.in – Änderungen bitte dort vornehmen -->
+<!-- ERZEUGT von qmake aus package.xml.in - Aenderungen bitte dort vornehmen -->
 <Package>
     <DisplayName>ViviaMeals</DisplayName>
-    <Description>Rezeptverwaltung mit Nährwertanalyse, Kühlschrank-Vorschlägen, Wochenplänen und Gewichtskontrolle</Description>
+    <Description>Rezeptverwaltung mit N&#228;hrwertanalyse, K&#252;hlschrank-Vorschl&#228;gen, Wochenpl&#228;nen und Gewichtskontrolle</Description>
     <Version>@VM_VERSION@</Version>
     <ReleaseDate>@VM_RELEASE_DATE@</ReleaseDate>
     <Default>true</Default>
