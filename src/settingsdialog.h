@@ -36,12 +36,14 @@ private:
     QCheckBox *m_mealTags;
     QCheckBox *m_nutrientTags;
     QCheckBox *m_seasonTags;
+    QCheckBox *m_basenTag = nullptr;
     QCheckBox *m_offerFoods;
     QLineEdit *m_defaultSource;
     QCheckBox *m_deepl;
     QLineEdit *m_deeplKey;
     QLabel *m_deeplStatus;
     QCheckBox *m_notice;
+    QCheckBox *m_tips;
     QCheckBox *m_random;
     QCheckBox *m_splash;
     QString m_origTheme;

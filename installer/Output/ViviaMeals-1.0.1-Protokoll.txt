@@ -1,0 +1,87 @@
+ViviaMeals 1.0.1 - Installer-Protokoll 18.11.2026 14:22:08,15
+ViviaMeals: Installer 1.0.1 wird vorbereitet ...
+  Programm:  E:\Qt\github\ViviaMeals\build\Desktop_Qt_6_12_0_MinGW_64_bit_Release\release\ViviaMeals.exe
+  Qt:        C:\Qt\6.12.0\mingw_64\bin
+ViviaMeals: windeployqt --verbose 1 --translations de --no-opengl-sw --no-system-d3d-compiler --no-system-dxc-compiler
+E:\Qt\github\ViviaMeals\build\Desktop_Qt_6_12_0_MinGW_64_bit_Release\installer-staging\ViviaMeals.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Skipping plugin qinsighttracker.dll. Use -deploy-insighttracker if you want to use it.
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding Qt6Pdf for qpdf.dll from plugin type: imageformats
+Adding in plugin type multimedia for module: Qt6Multimedia
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforminputcontexts for module: Qt6Gui
+Skipping plugin qtvirtualkeyboardplugin.dll due to disabled dependencies (Qt6Qml Qt6Quick).
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Performing additional pass of finding Qt plugins due to updated Qt module list: Qt6Core Qt6Gui Qt6Multimedia Qt6MultimediaWidgets Qt6Network Qt6Pdf Qt6PrintSupport Qt6Svg Qt6Widgets
+Adding in plugin type generic for module: Qt6Gui
+Skipping plugin qinsighttracker.dll. Use -deploy-insighttracker if you want to use it.
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type multimedia for module: Qt6Multimedia
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforminputcontexts for module: Qt6Gui
+Skipping plugin qtvirtualkeyboardplugin.dll due to disabled dependencies (Qt6Qml Qt6Quick).
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Multimedia Qt6MultimediaWidgets Qt6Network Qt6PrintSupport Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Multimedia Qt6MultimediaWidgets Qt6Network Qt6PrintSupport Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Multimedia Qt6MultimediaWidgets Qt6Network Qt6Pdf Qt6PrintSupport Qt6Svg Qt6Widgets
+Updating Qt6Core.dll.
+Updating Qt6Gui.dll.
+Updating Qt6Multimedia.dll.
+Updating Qt6MultimediaWidgets.dll.
+Updating Qt6Network.dll.
+Updating Qt6Pdf.dll.
+Updating Qt6PrintSupport.dll.
+Updating Qt6Svg.dll.
+Updating Qt6Widgets.dll.
+Updating avcodec-63.dll.
+Updating avformat-63.dll.
+Updating avutil-61.dll.
+Updating swresample-7.dll.
+Updating swscale-10.dll.
+Updating libgcc_s_seh-1.dll.
+Updating libstdc++-6.dll.
+Updating libwinpthread-1.dll.
+Creating directory E:/Qt/github/ViviaMeals/build/Desktop_Qt_6_12_0_MinGW_64_bit_Release/installer-staging/generic.
+Updating qtuiotouchplugin.dll.
+Creating directory E:/Qt/github/ViviaMeals/build/Desktop_Qt_6_12_0_MinGW_64_bit_Release/installer-staging/iconengines.
+Updating qsvgicon.dll.
+Creating directory E:/Qt/github/ViviaMeals/build/Desktop_Qt_6_12_0_MinGW_64_bit_Release/installer-staging/imageformats.
+Updating qgif.dll.
+Updating qicns.dll.
+Updating qico.dll.
+Updating qjpeg.dll.
+Updating qpdf.dll.
+Updating qsvg.dll.
+Updating qtga.dll.
+Updating qtiff.dll.
+Updating qwbmp.dll.
+Updating qwebp.dll.
+Creating directory E:/Qt/github/ViviaMeals/build/Desktop_Qt_6_12_0_MinGW_64_bit_Release/installer-staging/multimedia.
+Updating ffmpegmediaplugin.dll.
+Updating windowsmediaplugin.dll.
+Creating directory E:/Qt/github/ViviaMeals/build/Desktop_Qt_6_12_0_MinGW_64_bit_Release/installer-staging/networkinformation.
+Updating qnetworklistmanager.dll.
+Creating directory E:/Qt/github/ViviaMeals/build/Desktop_Qt_6_12_0_MinGW_64_bit_Release/installer-staging/platforms.
+Updating qwindows.dll.
+Creating directory E:/Qt/github/ViviaMeals/build/Desktop_Qt_6_12_0_MinGW_64_bit_Release/installer-staging/styles.
+Updating qmodernwindowsstyle.dll.
+Creating directory E:/Qt/github/ViviaMeals/build/Desktop_Qt_6_12_0_MinGW_64_bit_Release/installer-staging/tls.
+Updating qcertonlybackend.dll.
+Updating qschannelbackend.dll.
+Creating E:\Qt\github\ViviaMeals\build\Desktop_Qt_6_12_0_MinGW_64_bit_Release\installer-staging\translations...
+Creating qt_de.qm...
+ViviaMeals: Qt-Uebersetzung translations\qt_de.qm
+Handbuch beigelegt: handbuch\ViviaMeals-Handbuch.chm
+ViviaMeals: Tesseract wird nicht mitgeliefert (optional: VIVIA_TESSERACT_DIR setzen).
+ViviaMeals: Inhalt des Installers: E:\Qt\github\ViviaMeals\installer\Output\ViviaMeals-1.0.1-Inhalt.txt
+ViviaMeals: C:\Qt\Tools\QtInstallerFramework\4.11\bin\binarycreator.exe
+ViviaMeals: Installer erstellt: E:\Qt\github\ViviaMeals\installer\Output\ViviaMeals-1.0.1-Setup.exe

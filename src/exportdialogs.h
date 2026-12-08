@@ -14,6 +14,7 @@ class QRadioButton;
 class QSpinBox;
 class QDoubleSpinBox;
 class QLabel;
+class QPlainTextEdit;
 class QPushButton;
 
 class WebsiteExportDialog : public QDialog
@@ -30,6 +31,11 @@ private:
     QLineEdit *m_title, *m_subtitle, *m_author, *m_folder;
     QCheckBox *m_nutrition, *m_open;
     QRadioButton *m_all, *m_onlyFiltered;
+    QCheckBox *m_legal;
+    QLineEdit *m_lName, *m_lStreet, *m_lZipCity, *m_lCountry, *m_lEmail, *m_lPhone, *m_lResponsible, *m_lHoster;
+    QCheckBox *m_donate;
+    QPlainTextEdit *m_donateText;
+    QLineEdit *m_donateUrl;
 };
 
 class LatexExportDialog : public QDialog
