@@ -244,6 +244,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "DB angelegt: %lld ms\n", t.restart());
         WebsiteExport::Options o;
         o.legal.name = "A"; o.legal.street = "B"; o.legal.zipCity = "C"; o.legal.email = "a@b.de";
+        o.siteUrl = "https://rezepte.beispiel.de/";
         int calls = 0;
         qint64 maxGap = 0, last = 0;
         QElapsedTimer gap;
@@ -2397,6 +2398,81 @@ int main(int argc, char **argv)
         CHECK(!WebsiteExport::impressumBody(o).contains("<script>"), "Eingaben werden maskiert");
     }
 
+    out << "\n=== Website: Sitemap und Suchmaschinen 1.1.2 ===\n";
+    {
+        using WebsiteExport::normalizedSiteUrl;
+        CHECK(normalizedSiteUrl("rezepte.beispiel.de") == "https://rezepte.beispiel.de/", "ohne Schema: " + normalizedSiteUrl("rezepte.beispiel.de"));
+        CHECK(normalizedSiteUrl("https://www.Beispiel.de/rezepte/index.html") == "https://www.beispiel.de/rezepte/", "index.html entfernt, Host klein");
+        CHECK(normalizedSiteUrl("http://beispiel.de/rezepte?x=1#a") == "http://beispiel.de/rezepte/", "Abfrage/Anker entfernt, Schrägstrich");
+        CHECK(normalizedSiteUrl("localhost").isEmpty() && normalizedSiteUrl("ftp://x.de/").isEmpty() && normalizedSiteUrl("").isEmpty(), "ungültige Adressen");
+
+        Recipe r;
+        r.title = QStringLiteral("Apfelkuchen </script> vom Blech");
+        r.servings = 12;
+        r.prepMinutes = 60;
+        for (const char *l : { "1 kg Äpfel", "250 g Mehl", "200 g Butter", "3 Eier" }) r.ingredients << IngredientParser::parseLine(QString::fromUtf8(l));
+        r.instructions = QStringLiteral("Teig **kneten**.\n\n1. Äpfel schälen\n2. Backen");
+        r.tags << "backen" << "vegetarisch";
+        r.created = QDateTime(QDate(2026, 3, 1), QTime(12, 0));
+        r.modified = QDateTime(QDate(2026, 11, 20), QTime(12, 0));
+        Nutrition::analyze(r);
+        const QString desc = WebsiteExport::recipeDescription(r);
+        CHECK(desc.startsWith(QString::fromUtf8("Rezept für Apfelkuchen")) && desc.contains("12 Portionen") && desc.contains("60 Minuten")
+                  && desc.contains("kcal") && desc.contains(QString::fromUtf8("Äpfel")) && desc.size() <= 157, "Beschreibung: " + desc);
+        WebsiteExport::Options o;
+        o.author = QStringLiteral("Micha B.");
+        const QString js = WebsiteExport::recipeJsonLd(r, o, "https://x.de/bilder/a.jpg", "https://x.de/rezepte/a.html");
+        const QJsonObject jo = QJsonDocument::fromJson(js.toUtf8()).object();
+        CHECK(!js.contains("</") && jo.value("@type").toString() == "Recipe" && jo.value("name").toString().contains("</script>"), "JSON-LD gültig, </ maskiert");
+        CHECK(jo.value("recipeIngredient").toArray().size() == 4 && jo.value("recipeInstructions").toArray().size() == 3
+                  && jo.value("recipeInstructions").toArray().at(0).toObject().value("text").toString() == QString::fromUtf8("Teig kneten."),
+              "Zutaten und Schritte ohne Auszeichnung");
+        CHECK(jo.value("totalTime").toString() == "PT60M" && jo.value("recipeYield").toString() == "12 Portionen" && jo.value("datePublished").toString() == "2026-03-01"
+                  && jo.value("dateModified").toString() == "2026-11-20" && jo.value("author").toObject().value("name").toString() == "Micha B.",
+              "Zeit, Menge, Datum, Autor");
+        CHECK(jo.value("nutrition").toObject().value("calories").toString().endsWith(" kcal") && jo.value("suitableForDiet").toArray().size() == 1
+                  && jo.value("image").toArray().at(0).toString() == "https://x.de/bilder/a.jpg" && jo.value("keywords").toString().contains("Backen"),
+              "Nährwerte, vegetarisch, Bild, Stichwörter");
+        const QString sm = WebsiteExport::sitemapXml("https://x.de/", { { "", QDate(2026, 11, 20) }, { "rezepte/a&b.html", {} } });
+        CHECK(sm.contains("<loc>https://x.de/</loc><lastmod>2026-11-20</lastmod>") && sm.contains("<loc>https://x.de/rezepte/a&amp;b.html</loc></url>")
+                  && sm.contains("sitemaps.org/schemas/sitemap/0.9"), "Sitemap");
+        CHECK(WebsiteExport::robotsTxt("https://x.de/rezepte/").contains("Disallow: /rezepte/suche.php") && WebsiteExport::robotsTxt("https://x.de/rezepte/").contains("Sitemap: https://x.de/rezepte/sitemap.xml")
+                  && !WebsiteExport::robotsTxt(QString()).contains("Sitemap"), "robots.txt");
+
+        // ganze Website mit und ohne Adresse
+        QTemporaryDir site;
+        RecipeDb &sdb = RecipeDb::instance();
+        CHECK(sdb.create(site.filePath("db"), "SEO"), "SEO-Datenbank");
+        r.id.clear();
+        sdb.save(r);
+        Recipe r2 = r;
+        r2.id.clear();
+        r2.title = QStringLiteral("Zweites Rezept");
+        sdb.save(r2);
+        o.siteUrl = QStringLiteral("rezepte.beispiel.de");
+        o.legal.name = "A"; o.legal.street = "B"; o.legal.zipCity = "C"; o.legal.email = "a@b.de";
+        QString err;
+        CHECK(WebsiteExport::exportSite(site.filePath("web"), o, &err), "Website mit Adresse " + err);
+        auto rd = [&](const QString &f) { QFile x(site.filePath("web/" + f)); return x.open(QIODevice::ReadOnly) ? QString::fromUtf8(x.readAll()) : QString(); };
+        const QString smx = rd("sitemap.xml");
+        const QStringList pages = QDir(site.filePath("web/rezepte")).entryList({ "*.html" }, QDir::Files);
+        CHECK(pages.size() == 2 && smx.count("<url>") == 2 + 2 + 2 && smx.contains("https://rezepte.beispiel.de/rezepte/" + pages.first())
+                  && smx.contains("<lastmod>" + QDate::currentDate().toString(Qt::ISODate) + "</lastmod>") && !smx.contains("suche.php") && !smx.contains("impressum"),
+              QStringLiteral("Sitemap: Start, Themenübersicht, 2 Themen, 2 Rezepte (%1 Einträge)").arg(smx.count("<url>")));
+        const QString page = rd("rezepte/" + pages.first());
+        CHECK(page.contains("<meta name=\"description\" content=\"Rezept f") && page.contains("<link rel=\"canonical\" href=\"https://rezepte.beispiel.de/rezepte/")
+                  && page.contains("application/ld+json") && page.contains("og:type\" content=\"article\"") && page.contains("rel=\"icon\""),
+              "Rezeptseite: Beschreibung, Canonical, JSON-LD, Open Graph");
+        CHECK(rd("index.html").contains("\"@type\":\"WebSite\"") && rd("index.html").contains("<link rel=\"canonical\" href=\"https://rezepte.beispiel.de/\">"), "Startseite: WebSite, Canonical");
+        CHECK(rd("robots.txt").contains("Sitemap: https://rezepte.beispiel.de/sitemap.xml") && rd("suche.php").contains("noindex"), "robots.txt, Suche noindex");
+        o.siteUrl.clear();
+        CHECK(WebsiteExport::exportSite(site.filePath("web"), o, &err), "Website ohne Adresse " + err);
+        CHECK(!QFile::exists(site.filePath("web/sitemap.xml")) && !rd("rezepte/" + pages.first()).contains("canonical")
+                  && rd("rezepte/" + pages.first()).contains("application/ld+json") && !rd("robots.txt").contains("Sitemap"),
+              "ohne Adresse: keine Sitemap, kein Canonical, JSON-LD bleibt");
+        sdb.close();
+    }
+
     out << "\n=== Website: Spendenhinweis (PayPal) 1.1.1 ===\n";
     {
         using WebsiteExport::normalizedPayPalUrl;
@@ -2457,7 +2533,8 @@ int main(int argc, char **argv)
             if (!pf.open(QIODevice::ReadOnly)) continue;
             const QString html = QString::fromUtf8(pf.readAll());
             const int hr = html.indexOf("<hr class=\"donate-rule\">");
-            if (hr > html.indexOf("<h2>Zubereitung</h2>") && hr < html.indexOf("</main>") && html.count("class=\"paypal\"") == 1) ++with;
+            if (hr > html.indexOf("<h2>Zubereitung</h2>") && hr < html.indexOf(QString::fromUtf8("<h2>Nährwerte</h2>")) && html.indexOf(QString::fromUtf8("<h2>Nährwerte</h2>")) > 0
+                && html.count("class=\"paypal\"") == 1) ++with;
         }
         CHECK(!pages.isEmpty() && with == pages.size(), QStringLiteral("Spendenblock auf %1 von %2 Rezeptseiten").arg(with).arg(pages.size()));
         QFile idx(site.filePath("web/index.html"));

@@ -61,6 +61,12 @@ WebsiteExportDialog::WebsiteExportDialog(const QStringList &filteredIds, QWidget
     form->addRow(tr("Untertitel:"), m_subtitle);
     m_author = new QLineEdit(s.value(QStringLiteral("web/author")).toString());
     form->addRow(tr("Autor/Betreiber:"), m_author);
+    m_siteUrl = new QLineEdit(s.value(QStringLiteral("web/siteUrl")).toString());
+    m_siteUrl->setPlaceholderText(QStringLiteral("https://www.beispiel.de/rezepte/"));
+    m_siteUrl->setToolTip(tr("Öffentliche Adresse, unter der die Website erreichbar sein wird. Damit entstehen eine sitemap.xml "
+                             "für Suchmaschinen und vollständige Adressen für Suchergebnisse und Vorschaubilder beim Teilen. "
+                             "Leer lassen, wenn die Adresse noch nicht feststeht."));
+    form->addRow(tr("Adresse der Website:"), m_siteUrl);
     m_all = new QRadioButton(tr("Alle %1 Rezepte").arg(RecipeDb::instance().count()));
     m_onlyFiltered = new QRadioButton(tr("Nur die %1 Rezepte der aktuellen Liste (Filter)").arg(filteredIds.size()));
     m_all->setChecked(true);
@@ -208,6 +214,20 @@ void WebsiteExportDialog::accept()
         if (auto *tabs = findChild<QTabWidget *>()) tabs->setCurrentIndex(1);
         return;
     }
+    QString siteUrl = m_siteUrl->text().trimmed();
+    if (!siteUrl.isEmpty()) {
+        const QString u = WebsiteExport::normalizedSiteUrl(siteUrl);
+        if (u.isEmpty()) {
+            QMessageBox::information(this, windowTitle(),
+                                     tr("Die Adresse der Website ist ungültig.\n\nBitte eine Adresse wie https://www.beispiel.de/rezepte/ "
+                                        "eintragen oder das Feld leer lassen (dann ohne sitemap.xml)."));
+            if (auto *tabs = findChild<QTabWidget *>()) tabs->setCurrentIndex(0);
+            m_siteUrl->setFocus();
+            return;
+        }
+        siteUrl = u;
+        m_siteUrl->setText(u);
+    }
     WebsiteExport::Donation donation;
     donation.enabled = m_donate->isChecked();
     donation.text = m_donateText->toPlainText().simplified();
@@ -225,6 +245,7 @@ void WebsiteExportDialog::accept()
         m_donateUrl->setText(u);
     }
     QSettings s;
+    s.setValue(QStringLiteral("web/siteUrl"), siteUrl);
     s.setValue(QStringLiteral("web/donate/enabled"), donation.enabled);
     s.setValue(QStringLiteral("web/donate/text"), donation.text);
     s.setValue(QStringLiteral("web/donate/url"), donation.url);
@@ -249,6 +270,7 @@ void WebsiteExportDialog::accept()
     opt.nutrition = m_nutrition->isChecked();
     opt.legal = legal;
     opt.donation = donation;
+    opt.siteUrl = siteUrl;
     if (m_onlyFiltered->isChecked()) opt.onlyIds = m_filtered;
     QProgressDialog prog(tr("Website wird erzeugt …"), tr("Abbrechen"), 0, 100, this);
     prog.setWindowModality(Qt::WindowModal);

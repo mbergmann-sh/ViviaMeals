@@ -46,10 +46,35 @@ das Häkchen *Impressum und Datenschutzhinweise erzeugen* heraus.
 > eingebundene Videos …). Mit Ihrem Webhoster sollte ein Vertrag zur Auftragsverarbeitung
 > (Art. 28 DSGVO) bestehen – die meisten Anbieter stellen ihn im Kundenbereich bereit.
 
+### Suchmaschinen und Sitemap {#website-seo}
+
+Tragen Sie unter **Adresse der Website** ein, unter welcher Adresse die Website erreichbar sein wird, zum
+Beispiel `https://www.beispiel.de/rezepte/` (`beispiel.de/rezepte` genügt, ViviaMeals ergänzt den Rest). Dann
+erzeugt der Export zusätzlich:
+
+- **sitemap.xml** – ein Verzeichnis aller Seiten (Startseite, Themen, Rezepte) mit dem Datum der letzten
+  Änderung. Suchmaschinen finden darüber auch Rezepte, auf die kaum verlinkt ist. Melden Sie die Sitemap am
+  besten in der Google Search Console und den Bing Webmaster Tools an.
+- **vollständige Adressen** für jede Seite (Canonical) und für die Vorschaubilder beim Teilen in Messengern
+  und sozialen Netzen.
+
+Ohne Adresse entsteht keine Sitemap, denn sie verlangt vollständige Adressen. Alles andere gibt es immer:
+
+- eine **Kurzbeschreibung** je Seite, die Suchmaschinen unter dem Titel anzeigen (Rezept, Portionen, Zeit,
+  Kalorien, Hauptzutaten),
+- auf jeder Rezeptseite die **Rezeptdaten im Format schema.org/Recipe** – Zutaten, Arbeitsschritte, Zeit,
+  Portionen, Nährwerte, vegan/vegetarisch. Damit kann Google ein Rezept als Rezept erkennen und in der
+  Suche mit Bild, Zeit und Kalorien zeigen,
+- eine **robots.txt**, die die Suchseite `suche.php` von der Aufnahme ausnimmt und auf die Sitemap verweist.
+  Sie wirkt nur im Hauptverzeichnis der Domain; liegt die Website in einem Unterordner, übernehmen Sie ihren
+  Inhalt in die robots.txt des Hauptverzeichnisses.
+
+Auch mit über 4000 Rezepten bleibt die Sitemap weit unter der Grenze von 50 000 Adressen.
+
 ### Spendenhinweis {#website-spende}
 
 Auf dem Reiter **Spende** schalten Sie mit *Unter jedem Rezept um eine Spende bitten (PayPal)* einen
-kleinen Block am Ende jeder Rezeptseite ein: eine Trennlinie, Ihr Text und die Schaltfläche **Spenden mit
+kleinen Block auf jeder Rezeptseite ein – direkt nach der Zubereitung, vor der Nährwerttabelle: eine Trennlinie, Ihr Text und die Schaltfläche **Spenden mit
 PayPal**. Vorgegeben ist der Text „Wenn Ihnen diese Seite und meine Rezepte gefallen, dann freue ich mich
 über einen kleinen Obolus für meine Gewürzekasse - besten Dank!“; *Vorgabetext* stellt ihn wieder her.
 

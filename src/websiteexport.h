@@ -8,6 +8,10 @@
 //   suche.php             Suche auf dem Server (Titel, Zutaten, Themen) – PHP 7.4 oder neuer
 //   daten/rezepte.json    Suchindex (auch für die Sofortsuche per JavaScript ohne PHP)
 //   assets/               style.css, suche.js, Logo
+//   sitemap.xml           Sitemap für Suchmaschinen (nur mit Adresse der Website, siehe Options::siteUrl)
+//   robots.txt            Hinweise für Suchmaschinen: suche.php nicht indexieren, Ort der Sitemap
+// Suchmaschinenfreundlich (SEO): Beschreibung je Seite, Canonical-Adresse, Open Graph/Twitter-Vorschau,
+// schema.org/Recipe als JSON-LD auf jeder Rezeptseite (Zutaten, Schritte, Zeit, Kalorien, vegan/vegetarisch).
 //   impressum.html        Impressum (§ 5 DDG, § 18 Abs. 2 MStV) aus den Angaben im Export-Dialog
 //   datenschutz.html      Datenschutzhinweise (DSGVO), passend zur erzeugten Website: statisch, ohne
 //                         Cookies, Tracking oder eingebundene Fremdinhalte; Server-Logdateien des Hosters
@@ -15,9 +19,13 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 (siehe LICENSE)
 #pragma once
 
+#include <QDate>
+#include <QList>
 #include <QString>
 #include <QStringList>
 #include <functional>
+
+struct Recipe;
 
 namespace WebsiteExport {
 
@@ -35,7 +43,7 @@ struct Legal {
     QStringList missing() const;   // Namen fehlender Pflichtangaben
 };
 
-// Spendenhinweis unter jedem Rezept: Trennlinie, Text und Schaltfläche „Mit PayPal spenden“.
+// Spendenhinweis nach der Zubereitung jedes Rezepts: Trennlinie, Text und Schaltfläche „Mit PayPal spenden“.
 // Die Schaltfläche ist ein einfacher Link (eigenes CSS, nichts von PayPal eingebunden) – die
 // Datenschutzhinweise bleiben damit „ohne Fremdinhalte“ und erhalten nur einen Abschnitt dazu.
 struct Donation {
@@ -49,8 +57,13 @@ QString defaultDonationText();
 // auch paypal.com-Adressen (z. B. Spendenlinks). Leer, wenn es keine gültige PayPal-Adresse ist.
 QString normalizedPayPalUrl(const QString &url);
 
+// „rezepte.beispiel.de“, „https://www.beispiel.de/rezepte/index.html“ … → https://…/ mit Schrägstrich am Ende.
+// Leer, wenn es keine gültige http(s)-Adresse mit Domain ist.
+QString normalizedSiteUrl(const QString &url);
+
 struct Options {
     QString title = QStringLiteral("Meine Rezepte");
+    QString siteUrl;             // öffentliche Adresse der Website; leer = keine sitemap.xml, keine absoluten Adressen
     QString subtitle;
     QString author;
     bool nutrition = true;
@@ -61,6 +74,16 @@ struct Options {
 
 // Spendenblock für das Ende einer Rezeptseite (leer, wenn abgeschaltet oder Adresse ungültig)
 QString donationHtml(const Options &opt);
+
+// SEO-Bausteine (auch für Tests)
+// Kurzbeschreibung eines Rezepts für <meta name="description"> (höchstens ~155 Zeichen)
+QString recipeDescription(const Recipe &r);
+// schema.org/Recipe als JSON (ohne <script>); imageUrl/pageUrl dürfen leer oder relativ sein
+QString recipeJsonLd(const Recipe &r, const Options &opt, const QString &imageUrl, const QString &pageUrl);
+// sitemap.xml aus Einträgen (Pfad relativ zur Website, Datum der letzten Änderung oder ungültig)
+struct SitemapEntry { QString path; QDate lastmod; };
+QString sitemapXml(const QString &baseUrl, const QList<SitemapEntry> &entries);
+QString robotsTxt(const QString &baseUrl);
 
 // Inhalt (für <main>) der beiden Rechtsseiten – auch für Tests
 QString impressumBody(const Options &opt);

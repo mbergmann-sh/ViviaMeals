@@ -28,7 +28,7 @@ protected:
 
 private:
     QStringList m_filtered;
-    QLineEdit *m_title, *m_subtitle, *m_author, *m_folder;
+    QLineEdit *m_title, *m_subtitle, *m_author, *m_folder, *m_siteUrl;
     QCheckBox *m_nutrition, *m_open;
     QRadioButton *m_all, *m_onlyFiltered;
     QCheckBox *m_legal;

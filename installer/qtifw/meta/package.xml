@@ -3,7 +3,7 @@
 <Package>
     <DisplayName>ViviaMeals</DisplayName>
     <Description>Rezeptverwaltung mit N&#228;hrwertanalyse, K&#252;hlschrank-Vorschl&#228;gen, Wochenpl&#228;nen und Gewichtskontrolle</Description>
-    <Version>1.1.1</Version>
+    <Version>1.1.2</Version>
     <ReleaseDate>2026-12-08</ReleaseDate>
     <Default>true</Default>
     <ForcedInstallation>true</ForcedInstallation>
@@ -13,3 +13,4 @@
     </Licenses>
     <Script>installscript.qs</Script>
 </Package>
+

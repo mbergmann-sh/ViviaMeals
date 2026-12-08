@@ -2,6 +2,8 @@
 #include "websiteexport.h"
 #include "recipedb.h"
 #include "recipehtml.h"
+#include "markup.h"
+#include "recipe.h"
 
 #include <QBuffer>
 #include <QCoreApplication>
@@ -178,6 +180,7 @@ foreach ($recipes as $r) {
 }
 ?><!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, follow"><link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <title>Suche: <?= h($q) ?> – <?= h($site['title']) ?></title><link rel="stylesheet" href="assets/style.css"></head>
 <body><header class="top"><a class="brand" href="index.html"><img src="assets/logo.svg" alt=""><span><?= h($site['title']) ?>
 <span class="sub"><?= h($site['subtitle']) ?></span></span></a>
@@ -200,21 +203,71 @@ struct Item {
     QStringList tags, ingredients;
     double kcal = 0;
     QString body;   // Inhalt der Rezeptseite, bis die Navigation feststeht
+    QString description, jsonLd;   // SEO: Kurzbeschreibung, schema.org/Recipe
+    QDate lastmod;
 };
+
+// Kopfangaben einer Seite für Suchmaschinen und Vorschauen in sozialen Netzen
+struct PageMeta {
+    QString path;          // relativ zur Website, "" = Startseite
+    QString description;
+    QString image;         // relativ zur Website (bilder/x.jpg) oder leer
+    QString ogType = QStringLiteral("website");
+    QString jsonLd;        // fertiges JSON (ohne <script>)
+    bool noindex = false;
+};
+
+// Text für ein HTML-Attribut: Zeilenumbrüche und doppelte Leerzeichen zusammenfassen
+QString attr(const QString &s) { return esc(s.simplified()); }
+
+// höchstens n Zeichen, an einer Wortgrenze gekürzt, mit „…“
+QString shorten(const QString &text, int n)
+{
+    const QString t = text.simplified();
+    if (t.size() <= n) return t;
+    int cut = t.lastIndexOf(QLatin1Char(' '), n - 1);
+    if (cut < n / 2) cut = n - 1;
+    QString r = t.left(cut);
+    while (!r.isEmpty() && QStringLiteral(",;:.-–(").contains(r.back())) r.chop(1);
+    return r + QStringLiteral(" …");
+}
+
+// JSON in <script> einbetten: „</“ darf nicht vorkommen
+QString scriptJson(const QJsonObject &o)
+{
+    return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact)).replace(QStringLiteral("</"), QStringLiteral("<\\/"));
+}
 
 // Ab so vielen Themen zeigen Rezept- und Themenseiten nur eine kurze Themenliste (eigene Themen und
 // „Alle Themen …“); die volle Liste steht auf der Startseite und auf themen.html. Sonst trägt jede
 // Seite die ganze Liste – bei 600 Themen und 4000 Rezepten fast 300 MB.
 const int kFullNavThemes = 60;
 
-QString shell(const Options &opt, const QString &root, const QString &title, const QString &nav, const QString &body)
+QString shell(const Options &opt, const QString &root, const QString &title, const QString &nav, const QString &body,
+              const PageMeta &meta = PageMeta())
 {
+    const QString base = normalizedSiteUrl(opt.siteUrl);
+    const QString fullTitle = title == opt.title ? title : title + QStringLiteral(" – ") + opt.title;
     QString h;
     h += QStringLiteral("<!DOCTYPE html>\n<html lang=\"de\"><head><meta charset=\"utf-8\">"
                         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
                         "<meta name=\"generator\" content=\"ViviaMeals\">");
-    h += QStringLiteral("<title>%1</title><link rel=\"stylesheet\" href=\"%2assets/style.css\"></head><body>\n")
-             .arg(esc(title == opt.title ? title : title + QStringLiteral(" – ") + opt.title), root);
+    h += QStringLiteral("<title>%1</title>").arg(esc(fullTitle));
+    if (!meta.description.isEmpty()) h += QStringLiteral("<meta name=\"description\" content=\"%1\">").arg(attr(meta.description));
+    if (meta.noindex) h += QStringLiteral("<meta name=\"robots\" content=\"noindex, follow\">");
+    if (!base.isEmpty() && !meta.noindex) h += QStringLiteral("<link rel=\"canonical\" href=\"%1\">").arg(esc(base + meta.path));
+    // Vorschau beim Teilen (Open Graph, auch von Messengern genutzt) – Bilder brauchen eine absolute Adresse
+    h += QStringLiteral("<meta property=\"og:type\" content=\"%1\"><meta property=\"og:title\" content=\"%2\">"
+                        "<meta property=\"og:site_name\" content=\"%3\"><meta property=\"og:locale\" content=\"de_DE\">")
+             .arg(meta.ogType, attr(title), attr(opt.title));
+    if (!meta.description.isEmpty()) h += QStringLiteral("<meta property=\"og:description\" content=\"%1\">").arg(attr(meta.description));
+    if (!base.isEmpty()) h += QStringLiteral("<meta property=\"og:url\" content=\"%1\">").arg(esc(base + meta.path));
+    const bool bigImage = !base.isEmpty() && !meta.image.isEmpty();
+    if (bigImage) h += QStringLiteral("<meta property=\"og:image\" content=\"%1\">").arg(esc(base + meta.image));
+    h += QStringLiteral("<meta name=\"twitter:card\" content=\"%1\">").arg(bigImage ? QStringLiteral("summary_large_image") : QStringLiteral("summary"));
+    h += QStringLiteral("<link rel=\"icon\" href=\"%1assets/logo.svg\" type=\"image/svg+xml\">").arg(root);
+    if (!meta.jsonLd.isEmpty()) h += QStringLiteral("<script type=\"application/ld+json\">%1</script>").arg(meta.jsonLd);
+    h += QStringLiteral("<link rel=\"stylesheet\" href=\"%1assets/style.css\"></head><body>\n").arg(root);
     h += QStringLiteral("<header class=\"top\"><a class=\"brand\" href=\"%1index.html\"><img src=\"%1assets/logo.svg\" alt=\"\"><span>%2"
                         "<span class=\"sub\">%3</span></span></a>")
              .arg(root, esc(opt.title), esc(opt.subtitle));
@@ -322,6 +375,124 @@ QString monthYear()
 }
 
 } // namespace
+
+QString normalizedSiteUrl(const QString &url)
+{
+    QString u = url.trimmed();
+    if (u.isEmpty()) return {};
+    if (!u.contains(QStringLiteral("://"))) u.prepend(QStringLiteral("https://"));
+    QUrl q(u, QUrl::StrictMode);
+    if (!q.isValid() || (q.scheme() != QLatin1String("https") && q.scheme() != QLatin1String("http"))) return {};
+    if (!q.host().contains(QLatin1Char('.')) || !q.userInfo().isEmpty()) return {};
+    q.setQuery(QString());
+    q.setFragment(QString());
+    q.setHost(q.host().toLower());
+    QString path = q.path();
+    if (path.endsWith(QLatin1String("/index.html")) || path.endsWith(QLatin1String("/index.php")))
+        path = path.left(path.lastIndexOf(QLatin1Char('/')) + 1);
+    if (!path.endsWith(QLatin1Char('/'))) path += QLatin1Char('/');
+    q.setPath(path);
+    return q.toString(QUrl::FullyEncoded);
+}
+
+QString recipeDescription(const Recipe &r)
+{
+    QStringList parts;
+    if (r.servings > 0) parts << r.servingsText();
+    if (r.prepMinutes > 0) parts << tr("%1 Minuten").arg(r.prepMinutes);
+    if (r.nutrition.valid() && r.nutrition.perServing.kcal > 0)
+        parts << tr("%1 kcal je %2").arg(qRound(r.nutrition.perServing.kcal))
+                     .arg(r.yieldUnit.isEmpty() ? tr("Portion") : r.yieldUnit);
+    QString d = tr("Rezept für %1").arg(r.title.simplified());
+    if (!parts.isEmpty()) d += QStringLiteral(" (") + parts.join(QStringLiteral(", ")) + QLatin1Char(')');
+    QStringList names;
+    for (const Ingredient &i : r.ingredients)
+        if (!i.heading && !i.name.trimmed().isEmpty() && !names.contains(i.name.simplified(), Qt::CaseInsensitive)) names << i.name.simplified();
+    if (!names.isEmpty()) {
+        const QString last = names.size() > 1 ? names.takeLast() : QString();
+        d += tr(" mit %1").arg(names.join(QStringLiteral(", ")) + (last.isEmpty() ? QString() : tr(" und %1").arg(last)));
+    }
+    d += QLatin1Char('.');
+    return shorten(d, 155);
+}
+
+QString recipeJsonLd(const Recipe &r, const Options &opt, const QString &imageUrl, const QString &pageUrl)
+{
+    QJsonObject o{ { QStringLiteral("@context"), QStringLiteral("https://schema.org") },
+                   { QStringLiteral("@type"), QStringLiteral("Recipe") },
+                   { QStringLiteral("name"), r.title.simplified() },
+                   { QStringLiteral("description"), recipeDescription(r) },
+                   { QStringLiteral("inLanguage"), r.language.isEmpty() ? QStringLiteral("de") : r.language } };
+    if (!pageUrl.isEmpty()) o.insert(QStringLiteral("url"), pageUrl);
+    if (!imageUrl.isEmpty()) o.insert(QStringLiteral("image"), QJsonArray{ imageUrl });
+    const QString author = opt.author.trimmed().isEmpty() ? opt.legal.name.trimmed() : opt.author.trimmed();
+    if (!author.isEmpty()) o.insert(QStringLiteral("author"), QJsonObject{ { QStringLiteral("@type"), QStringLiteral("Person") }, { QStringLiteral("name"), author } });
+    const QDateTime when = r.created.isValid() ? r.created : r.modified;
+    if (when.isValid()) o.insert(QStringLiteral("datePublished"), when.date().toString(Qt::ISODate));
+    if (r.modified.isValid()) o.insert(QStringLiteral("dateModified"), r.modified.date().toString(Qt::ISODate));
+    if (r.servings > 0) o.insert(QStringLiteral("recipeYield"), r.servingsText());
+    if (r.prepMinutes > 0) o.insert(QStringLiteral("totalTime"), QStringLiteral("PT%1M").arg(r.prepMinutes));
+    QJsonArray ing;
+    for (const Ingredient &i : r.ingredients)
+        if (!i.heading && !i.name.trimmed().isEmpty()) ing.append(i.displayLine().simplified());
+    if (!ing.isEmpty()) o.insert(QStringLiteral("recipeIngredient"), ing);
+    QJsonArray steps;
+    for (const Markup::Block &b : Markup::parse(r.instructions)) {
+        QString t;
+        for (const Markup::Run &run : b.runs) t += run.text;
+        t = t.simplified();
+        if (!t.isEmpty()) steps.append(QJsonObject{ { QStringLiteral("@type"), QStringLiteral("HowToStep") }, { QStringLiteral("text"), t } });
+    }
+    if (!steps.isEmpty()) o.insert(QStringLiteral("recipeInstructions"), steps);
+    QStringList labels;
+    for (const QString &t : r.tags) labels << RecipeHtml::tagLabel(t);
+    if (!labels.isEmpty()) {
+        o.insert(QStringLiteral("keywords"), labels.join(QStringLiteral(", ")));
+        o.insert(QStringLiteral("recipeCategory"), labels.first());
+    }
+    QJsonArray diet;
+    if (r.hasTag(QStringLiteral("vegan"))) diet.append(QStringLiteral("https://schema.org/VeganDiet"));
+    if (r.hasTag(QStringLiteral("vegetarisch")) || r.hasTag(QStringLiteral("vegan"))) diet.append(QStringLiteral("https://schema.org/VegetarianDiet"));
+    if (!diet.isEmpty()) o.insert(QStringLiteral("suitableForDiet"), diet);
+    if (r.nutrition.valid() && r.nutrition.perServing.kcal > 0) {
+        const Nutrients &n = r.nutrition.perServing;
+        auto g = [](double v) { return QString::number(v, 'f', v < 10 ? 1 : 0) + QStringLiteral(" g"); };
+        o.insert(QStringLiteral("nutrition"), QJsonObject{
+            { QStringLiteral("@type"), QStringLiteral("NutritionInformation") },
+            { QStringLiteral("servingSize"), r.yieldUnit.isEmpty() ? tr("1 Portion") : QStringLiteral("1 ") + r.yieldUnit },
+            { QStringLiteral("calories"), QStringLiteral("%1 kcal").arg(qRound(n.kcal)) },
+            { QStringLiteral("fatContent"), g(n.fat) },
+            { QStringLiteral("saturatedFatContent"), g(n.satFat) },
+            { QStringLiteral("carbohydrateContent"), g(n.carbs) },
+            { QStringLiteral("sugarContent"), g(n.sugar) },
+            { QStringLiteral("fiberContent"), g(n.fiber) },
+            { QStringLiteral("proteinContent"), g(n.protein) },
+            { QStringLiteral("sodiumContent"), QString::number(n.salt * 400.0, 'f', 0) + QStringLiteral(" mg") } });
+    }
+    return scriptJson(o);
+}
+
+QString sitemapXml(const QString &baseUrl, const QList<SitemapEntry> &entries)
+{
+    QString x = QStringLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                               "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
+    for (const SitemapEntry &e : entries) {
+        x += QStringLiteral("  <url><loc>%1</loc>").arg(esc(baseUrl + e.path));
+        if (e.lastmod.isValid()) x += QStringLiteral("<lastmod>%1</lastmod>").arg(e.lastmod.toString(Qt::ISODate));
+        x += QStringLiteral("</url>\n");
+    }
+    x += QStringLiteral("</urlset>\n");
+    return x;
+}
+
+QString robotsTxt(const QString &baseUrl)
+{
+    const QString path = baseUrl.isEmpty() ? QStringLiteral("/") : QUrl(baseUrl).path();
+    QString t = QStringLiteral("# ViviaMeals – Hinweise für Suchmaschinen (erzeugt)\n"
+                               "User-agent: *\nDisallow: %1suche.php\n").arg(path);
+    if (!baseUrl.isEmpty()) t += QStringLiteral("\nSitemap: %1sitemap.xml\n").arg(baseUrl);
+    return t;
+}
 
 QString defaultDonationText()
 {
@@ -524,13 +695,21 @@ bool exportSite(const QString &folder, const Options &opt, QString *error, const
         if (!RecipeHtml::languageNote(r).isEmpty())
             body += QStringLiteral("<p class=\"muted\"><i>%1</i></p>").arg(esc(RecipeHtml::languageNote(r)));
         body += RecipeHtml::instructionsHtml(r);
+        body += donation;   // Trennlinie, Text und PayPal-Schaltfläche direkt nach der Zubereitung (wenn eingeschaltet)
         if (opt.nutrition) body += QStringLiteral("<h2>%1</h2>").arg(tr("Nährwerte")) + RecipeHtml::nutritionTable(r, st);
         if (!r.source.isEmpty()) body += QStringLiteral("<p class=\"small\">%1 %2</p>").arg(tr("Quelle:"), esc(r.source));
-        body += donation;   // Trennlinie, Text und PayPal-Schaltfläche (wenn eingeschaltet)
         static const QRegularExpression kRe294_0(QStringLiteral("\\s+"));
         it.ingredients.replaceInStrings(kRe294_0, QStringLiteral(" "));
         // geschrieben wird erst, wenn alle Themen bekannt sind (Navigation) – bis dahin im Speicher
         it.body = body;
+        // SEO: Kurzbeschreibung, Datum, schema.org/Recipe (absolute Adressen nur mit bekannter Website-Adresse)
+        it.description = recipeDescription(r);
+        it.lastmod = (r.modified.isValid() ? r.modified : r.created).date();
+        {
+            const QString base = normalizedSiteUrl(opt.siteUrl);
+            const QString img = it.image.isEmpty() ? QString() : (base.isEmpty() ? QStringLiteral("../") : base) + it.image;
+            it.jsonLd = recipeJsonLd(r, opt, img, base.isEmpty() ? QString() : base + it.file);
+        }
         items << it;
         ++done;
         if (progress && !progress(done, total)) {
@@ -606,9 +785,16 @@ bool exportSite(const QString &folder, const Options &opt, QString *error, const
     };
     // Rezeptseiten schreiben (einmal, mit Rahmen und Navigation)
     for (Item &it : items) {
-        if (!writeText(out.filePath(it.file), shell(opt, QStringLiteral("../"), it.title, nav(QStringLiteral("../"), QStringLiteral("\x01"), &it.tags), it.body), error))
+        PageMeta pm;
+        pm.path = it.file;
+        pm.description = it.description;
+        pm.image = it.image;
+        pm.ogType = QStringLiteral("article");
+        pm.jsonLd = it.jsonLd;
+        if (!writeText(out.filePath(it.file), shell(opt, QStringLiteral("../"), it.title, nav(QStringLiteral("../"), QStringLiteral("\x01"), &it.tags), it.body, pm), error))
             return false;
         it.body.clear();
+        it.jsonLd.clear();
         if (!step()) return false;
     }
     // Startseite
@@ -625,15 +811,42 @@ bool exportSite(const QString &folder, const Options &opt, QString *error, const
     const QStringList noThemes;
     // Impressum und Datenschutzhinweise
     if (opt.legal.enabled) {
-        if (!writeText(out.filePath(QStringLiteral("impressum.html")), shell(opt, QString(), tr("Impressum"), nav(QString(), QStringLiteral("\x01"), &noThemes), impressumBody(opt)), error))
+        if (!writeText(out.filePath(QStringLiteral("impressum.html")), shell(opt, QString(), tr("Impressum"), nav(QString(), QStringLiteral("\x01"), &noThemes), impressumBody(opt), PageMeta{ QStringLiteral("impressum.html"), tr("Impressum von %1").arg(opt.title), {}, QStringLiteral("website"), {}, false }), error))
             return false;
-        if (!writeText(out.filePath(QStringLiteral("datenschutz.html")), shell(opt, QString(), tr("Datenschutz"), nav(QString(), QStringLiteral("\x01"), &noThemes), datenschutzBody(opt)), error))
+        if (!writeText(out.filePath(QStringLiteral("datenschutz.html")), shell(opt, QString(), tr("Datenschutz"), nav(QString(), QStringLiteral("\x01"), &noThemes), datenschutzBody(opt), PageMeta{ QStringLiteral("datenschutz.html"), tr("Datenschutzhinweise von %1").arg(opt.title), {}, QStringLiteral("website"), {}, false }), error))
             return false;
     } else {
         QFile::remove(out.filePath(QStringLiteral("impressum.html")));
         QFile::remove(out.filePath(QStringLiteral("datenschutz.html")));
     }
-    if (!writeText(out.filePath(QStringLiteral("index.html")), shell(opt, QString(), opt.title, nav(QString(), QString()), indexBody + grid(all, QString())), error))
+    // Beschreibung einer Liste: Untertitel bzw. Anzahl und die ersten Rezepttitel
+    auto listDescription = [&](const QString &lead, const QList<int> &idx) {
+        QStringList names;
+        for (int i : idx.mid(0, 8)) names << items[i].title.simplified();
+        return shorten(lead + (names.isEmpty() ? QString() : QStringLiteral(": ") + names.join(QStringLiteral(", "))), 155);
+    };
+    const QString base = normalizedSiteUrl(opt.siteUrl);
+    PageMeta indexMeta;
+    indexMeta.description = listDescription(
+        (opt.subtitle.trimmed().isEmpty() ? QString() : opt.subtitle.trimmed() + QStringLiteral(" – "))
+            + (items.size() == 1 ? tr("1 Rezept") : tr("%1 Rezepte").arg(items.size())),
+        all);
+    for (int i : all)
+        if (!items[i].image.isEmpty()) { indexMeta.image = items[i].image; break; }
+    if (!base.isEmpty()) {
+        // WebSite mit Suchfeld (Sitelinks-Suche)
+        indexMeta.jsonLd = scriptJson(QJsonObject{
+            { QStringLiteral("@context"), QStringLiteral("https://schema.org") },
+            { QStringLiteral("@type"), QStringLiteral("WebSite") },
+            { QStringLiteral("name"), opt.title },
+            { QStringLiteral("url"), base },
+            { QStringLiteral("inLanguage"), QStringLiteral("de") },
+            { QStringLiteral("potentialAction"), QJsonObject{
+                  { QStringLiteral("@type"), QStringLiteral("SearchAction") },
+                  { QStringLiteral("target"), base + QStringLiteral("suche.php?q={search_term_string}") },
+                  { QStringLiteral("query-input"), QStringLiteral("required name=search_term_string") } } } });
+    }
+    if (!writeText(out.filePath(QStringLiteral("index.html")), shell(opt, QString(), opt.title, nav(QString(), QString()), indexBody + grid(all, QString()), indexMeta), error))
         return false;
     if (!step()) return false;
     for (auto it = themes.constBegin(); it != themes.constEnd(); ++it) {
@@ -641,8 +854,16 @@ bool exportSite(const QString &folder, const Options &opt, QString *error, const
                                                                                        it.value().size() == 1 ? tr("1 Rezept") : tr("%1 Rezepte").arg(it.value().size()))
                              + grid(it.value(), QStringLiteral("../"));
         const QStringList own{ it.key() };
-        if (!writeText(out.filePath(QStringLiteral("themen/%1.html").arg(slug(it.key()))),
-                       shell(opt, QStringLiteral("../"), RecipeHtml::tagLabel(it.key()), nav(QStringLiteral("../"), it.key(), &own), body), error))
+        PageMeta tm;
+        tm.path = QStringLiteral("themen/%1.html").arg(slug(it.key()));
+        tm.description = listDescription(tr("%1 – %2 auf %3").arg(RecipeHtml::tagLabel(it.key()),
+                                                                     it.value().size() == 1 ? tr("1 Rezept") : tr("%1 Rezepte").arg(it.value().size()),
+                                                                     opt.title),
+                                         it.value());
+        for (int i : it.value())
+            if (!items[i].image.isEmpty()) { tm.image = items[i].image; break; }
+        if (!writeText(out.filePath(tm.path),
+                       shell(opt, QStringLiteral("../"), RecipeHtml::tagLabel(it.key()), nav(QStringLiteral("../"), it.key(), &own), body, tm), error))
             return false;
         if (!step()) return false;
     }
@@ -652,9 +873,32 @@ bool exportSite(const QString &folder, const Options &opt, QString *error, const
                            .arg(tr("Alle Themen"), themes.size() == 1 ? tr("1 Thema") : tr("%1 Themen").arg(themes.size()));
         for (auto it = themes.constBegin(); it != themes.constEnd(); ++it) body += themeLi(QString(), it.key(), false);
         body += QStringLiteral("</ul>");
-        if (!writeText(out.filePath(QStringLiteral("themen.html")), shell(opt, QString(), tr("Alle Themen"), nav(QString(), QStringLiteral("\x01"), &noThemes), body), error))
+        PageMeta am;
+        am.path = QStringLiteral("themen.html");
+        am.description = shorten(tr("Alle %1 Themen auf %2").arg(themes.size()).arg(opt.title), 155);
+        if (!writeText(out.filePath(QStringLiteral("themen.html")), shell(opt, QString(), tr("Alle Themen"), nav(QString(), QStringLiteral("\x01"), &noThemes), body, am), error))
             return false;
     }
+    // Sitemap (nur mit bekannter Adresse: sie verlangt absolute Adressen) und robots.txt
+    if (!base.isEmpty()) {
+        QList<SitemapEntry> sm;
+        QDate newest;
+        for (const Item &it : items)
+            if (it.lastmod.isValid() && (!newest.isValid() || it.lastmod > newest)) newest = it.lastmod;
+        sm.append({ QString(), newest });
+        sm.append({ QStringLiteral("themen.html"), newest });
+        for (auto it = themes.constBegin(); it != themes.constEnd(); ++it) {
+            QDate d;
+            for (int i : it.value())
+                if (items[i].lastmod.isValid() && (!d.isValid() || items[i].lastmod > d)) d = items[i].lastmod;
+            sm.append({ QStringLiteral("themen/%1.html").arg(slug(it.key())), d });
+        }
+        for (const Item &it : items) sm.append({ it.file, it.lastmod });
+        if (!writeText(out.filePath(QStringLiteral("sitemap.xml")), sitemapXml(base, sm), error)) return false;
+    } else {
+        QFile::remove(out.filePath(QStringLiteral("sitemap.xml")));
+    }
+    if (!writeText(out.filePath(QStringLiteral("robots.txt")), robotsTxt(base), error)) return false;
     // Suchindex für suche.php und suche.js
     QJsonArray rec;
     for (const Item &it : items)
@@ -697,7 +941,10 @@ bool exportSite(const QString &folder, const Options &opt, QString *error, const
               tr("Diese Website wurde von ViviaMeals erzeugt.\n\n"
                  "Hochladen: den gesamten Ordnerinhalt per FTP/SFTP auf den Webserver kopieren.\n"
                  "Die Suche funktioniert im Browser sofort (JavaScript) und zusätzlich serverseitig über suche.php (PHP 7.4+).\n"
-                 "Startseite: index.html\n"),
+                 "Startseite: index.html\n"
+                 "Suchmaschinen: sitemap.xml (nur mit eingetragener Adresse der Website) und robots.txt. Die robots.txt wirkt nur\n"
+                 "im Hauptverzeichnis der Domain – liegt die Website in einem Unterordner, ihren Inhalt dort in die robots.txt übernehmen.\n"
+                 "Die Sitemap am besten zusätzlich in der Google Search Console bzw. den Bing Webmaster Tools anmelden.\n"),
               nullptr);
     if (progress) progress(total, total);
     return true;
